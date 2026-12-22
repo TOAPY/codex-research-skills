@@ -11,6 +11,7 @@ UPSTREAMS = {
     'nature': {'url': 'https://github.com/Yuan1z0825/nature-skills', 'commit': '473e8d7b1b918fe37208d3a5e143a3ac9af4c91b', 'license': 'Apache-2.0; nested MIT exceptions retained'},
     'autoresearch': {'url': 'https://github.com/leo-lilinxiao/codex-autoresearch', 'commit': '0f54c571707487f59486ba7c50d405edfc746c19', 'license': 'MIT'},
     'scientific': {'url': 'https://github.com/K-Dense-AI/scientific-agent-skills', 'commit': 'a1043ef544e3a100c28e70a736b6cf32554d0677', 'license': 'MIT collection; individual SKILL.md licenses retained; venue Elsevier assets LPPL-1.3-or-later', 'version': '2.72.0', 'reference_only': ['glycoengineering', 'phylogenetics', 'primekg', 'rowan']},
+    'beamer': {'url': 'https://github.com/Noi1r/beamer-skill', 'commit': 'f3d62c07f775530eddb13d435b91a9a86e7c9049', 'license': 'MIT', 'path': 'beamer'},
 }
 
 def copy(src, dst):
@@ -102,7 +103,21 @@ def scientific_support(scientific, output, record):
         'reason': 'Individual skill licenses are unclear or proprietary. No skill content is redistributed.',
         'skills': items}, indent=2) + '\n', encoding='utf-8')
 
-def package(academic, nature, autoresearch, output, pins=None, scientific=None):
+def package_beamer(beamer, root, record):
+    """Retain the complete Beamer skill and its upstream MIT license."""
+    source = beamer / 'beamer'
+    for rel in ('SKILL.md', 'AGENTS.md', 'references'):
+        if not (source / rel).exists():
+            raise RuntimeError('Missing Beamer dependency: ' + rel)
+    if not (beamer / 'LICENSE').is_file():
+        raise RuntimeError('Missing Beamer upstream LICENSE')
+    if (root / 'beamer').exists():
+        raise RuntimeError('Beamer skill directory conflicts: beamer')
+    copy(source, root / 'beamer')
+    shutil.copy2(beamer / 'LICENSE', root / 'beamer' / 'LICENSE')
+    (root / 'beamer' / 'UPSTREAM.json').write_text(json.dumps(record, indent=2)+'\n', encoding='utf-8')
+
+def package(academic, nature, autoresearch, output, pins=None, scientific=None, beamer=None):
     if output.exists():
         raise RuntimeError('Output must be a new directory; existing files are never overwritten.')
     root = output / '.agents' / 'skills'
@@ -184,6 +199,10 @@ def package(academic, nature, autoresearch, output, pins=None, scientific=None):
         package_scientific(scientific, root, records['scientific'])
     elif 'scientific' in records:
         records = {key: value for key, value in records.items() if key != 'scientific'}
+    if beamer is not None:
+        package_beamer(beamer, root, records['beamer'])
+    elif 'beamer' in records:
+        records = {key: value for key, value in records.items() if key != 'beamer'}
     (output / 'UPSTREAMS.json').write_text(json.dumps(records, indent=2, ensure_ascii=False)+'\n', encoding='utf-8')
     print('Prepared', len(list(root.iterdir())), 'skill directories at', root)
 
@@ -193,6 +212,7 @@ if __name__ == '__main__':
     parser.add_argument('--nature-root', required=True, type=Path)
     parser.add_argument('--autoresearch-root', required=True, type=Path)
     parser.add_argument('--scientific-root', type=Path)
+    parser.add_argument('--beamer-root', type=Path)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
-    package(args.academic_root, args.nature_root, args.autoresearch_root, args.output, scientific=args.scientific_root)
+    package(args.academic_root, args.nature_root, args.autoresearch_root, args.output, scientific=args.scientific_root, beamer=args.beamer_root)
